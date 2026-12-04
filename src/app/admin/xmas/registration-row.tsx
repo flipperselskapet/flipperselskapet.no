@@ -9,6 +9,7 @@ import {
   toggleVerified,
   updateIfpaNumber,
 } from "./actions";
+import { PaymentDialog } from "./payment-dialog";
 
 interface Props {
   registration: SelectRegistration;
@@ -18,6 +19,7 @@ export function AdminRegistrationRow({ registration }: Props) {
   const [isLoading, setIsLoading] = useState(false);
   const [isEditingIfpa, setIsEditingIfpa] = useState(false);
   const [ifpaNumber, setIfpaNumber] = useState(registration.ifpaNumber || "");
+  const [isPaymentOpen, setIsPaymentOpen] = useState(false);
 
   async function handleToggleVerified() {
     setIsLoading(true);
@@ -26,6 +28,10 @@ export function AdminRegistrationRow({ registration }: Props) {
   }
 
   async function handleTogglePaid() {
+    if (!registration.paidAt) {
+      setIsPaymentOpen(true);
+      return;
+    }
     setIsLoading(true);
     await togglePaid(registration.id);
     setIsLoading(false);
@@ -181,7 +187,7 @@ export function AdminRegistrationRow({ registration }: Props) {
             onClick={handleTogglePaid}
             disabled={isLoading}
           >
-            {registration.paidAt ? "Unpaid" : "Mark Paid"}
+            {registration.paidAt ? "Unpaid" : "Register payment"}
           </Button>
 
           <Button
@@ -193,6 +199,12 @@ export function AdminRegistrationRow({ registration }: Props) {
             Delete
           </Button>
         </div>
+        {isPaymentOpen && (
+          <PaymentDialog
+            registration={registration}
+            onClose={() => setIsPaymentOpen(false)}
+          />
+        )}
       </TableCell>
     </TableRow>
   );

@@ -13,6 +13,7 @@ import {
   SawBlade,
   SubHeading,
 } from "~/components/saw";
+import { formatNok, XMAS_FEES, XMAS_PACKAGE_PRICE } from "~/data/xmas-pricing";
 import { db } from "~/db";
 import { registrations } from "~/db/schema";
 import { XmasFooter } from "./footer";
@@ -153,24 +154,39 @@ export default async function Xmas2026() {
                 <ul className="space-y-1">
                   <li className="flex justify-between gap-4">
                     <span>XMAS Warmup</span>
-                    <span className="font-bold">250 NOK</span>
+                    <span className="font-bold">
+                      {formatNok(XMAS_FEES.warmup)}
+                    </span>
                   </li>
                   <li className="flex justify-between gap-4">
                     <span>XMAS Main</span>
-                    <span className="font-bold">350 NOK</span>
+                    <span className="font-bold">
+                      {formatNok(XMAS_FEES.main)}
+                    </span>
                   </li>
                   <li className="flex justify-between gap-4">
                     <span>XMAS Side</span>
-                    <span className="font-bold">250 NOK</span>
+                    <span className="font-bold">
+                      {formatNok(XMAS_FEES.side)}
+                    </span>
                   </li>
                   <li className="flex justify-between gap-4">
                     <span>XMAS Leftovers*</span>
-                    <span className="font-bold">250 NOK</span>
+                    <span className="font-bold">
+                      {formatNok(XMAS_FEES.leftovers)}
+                    </span>
                   </li>
                 </ul>
                 <p className="mt-3">
                   <strong>Package deal</strong> (Warmup + Main + Side):{" "}
-                  <strong>750 NOK</strong> — save 100 NOK!
+                  <strong>{formatNok(XMAS_PACKAGE_PRICE)}</strong> — save{" "}
+                  {formatNok(
+                    XMAS_FEES.warmup +
+                      XMAS_FEES.main +
+                      XMAS_FEES.side -
+                      XMAS_PACKAGE_PRICE,
+                  )}
+                  !
                 </p>
                 <p className="mt-2 text-sm">
                   * Leftovers is free for players in the Main tournament.

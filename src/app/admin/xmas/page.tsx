@@ -10,14 +10,9 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-  Table,
-  TableBody,
-  TableHead,
-  TableHeader,
-  TableRow,
 } from "../ui";
 import { EmailPlayers } from "./email-players";
-import { AdminRegistrationRow } from "./registration-row";
+import { RegistrationsTable } from "./registrations-table";
 
 export const metadata: Metadata = {
   title: "XMAS registrations",
@@ -106,26 +101,7 @@ export default async function AdminPage() {
               </p>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="pl-6">Name</TableHead>
-                  <TableHead>Contact</TableHead>
-                  <TableHead>IFPA</TableHead>
-                  <TableHead>Tournaments</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="pr-6">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {allRegistrations.map((registration) => (
-                  <AdminRegistrationRow
-                    key={registration.id}
-                    registration={registration}
-                  />
-                ))}
-              </TableBody>
-            </Table>
+            <RegistrationsTable registrations={allRegistrations} />
           )}
         </CardContent>
       </Card>

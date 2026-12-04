@@ -2,6 +2,7 @@
 
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import type { TournamentSelection } from "~/data/xmas-pricing";
 import { db } from "~/db";
 import { registrations } from "~/db/schema";
 import { checkAdminAuth } from "../login-actions";
@@ -69,6 +70,47 @@ export async function togglePaid(id: number) {
   } catch (error) {
     console.error("Error toggling paid status:", error);
     return { success: false, error: "Failed to update payment status" };
+  }
+}
+
+// Registers a payment. The admin can drop tournaments the player didn't pay
+// for, so the registration is updated to match what was actually paid.
+export async function registerPayment(
+  id: number,
+  { warmup, main, side }: TournamentSelection,
+) {
+  if (!(await checkAdminAuth())) {
+    return { success: false, error: "Unauthorized" };
+  }
+
+  if (!warmup && !main && !side) {
+    return { success: false, error: "Select at least one tournament" };
+  }
+
+  try {
+    const updated = await db
+      .update(registrations)
+      .set({
+        warmupTournament: warmup,
+        mainTournament: main,
+        sideTournament: side,
+        paidAt: new Date(),
+      })
+      .where(eq(registrations.id, id))
+      .returning({ id: registrations.id });
+
+    if (updated.length === 0) {
+      return { success: false, error: "Registration not found" };
+    }
+
+    // Tournament changes show up on the public pages
+    revalidatePath("/admin/xmas");
+    revalidatePath("/xmas/players");
+    revalidatePath("/xmas");
+    return { success: true };
+  } catch (error) {
+    console.error("Error registering payment:", error);
+    return { success: false, error: "Failed to register payment" };
   }
 }
 
