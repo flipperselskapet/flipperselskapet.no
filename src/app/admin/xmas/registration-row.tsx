@@ -198,11 +198,11 @@ export function AdminRegistrationRow({ registration }: Props) {
       <TableCell className="hidden lg:table-cell">{statusBadges}</TableCell>
 
       {/* Actions */}
-      <TableCell className="pr-4 align-top lg:pr-6 lg:align-middle">
-        <div className="flex flex-col items-stretch gap-1 lg:flex-row lg:flex-wrap lg:items-center">
+      <TableCell className="w-0 pr-4 align-top lg:pr-6 lg:align-middle">
+        <div className="flex flex-col items-stretch gap-1.5">
           {/* Registering payments is the main job here, so it comes first */}
           <Button
-            size={registration.paidAt ? "sm" : "default"}
+            size={registration.paidAt ? "sm" : "lg"}
             variant={registration.paidAt ? "outline" : "default"}
             onClick={handleTogglePaid}
             disabled={isLoading}
@@ -210,23 +210,27 @@ export function AdminRegistrationRow({ registration }: Props) {
             {registration.paidAt ? "Unpaid" : "Register payment"}
           </Button>
 
-          <Button
-            size="sm"
-            variant={registration.verifiedAt ? "outline" : "secondary"}
-            onClick={handleToggleVerified}
-            disabled={isLoading}
-          >
-            {registration.verifiedAt ? "Unverify" : "Verify"}
-          </Button>
+          <div className="flex gap-1">
+            <Button
+              size="sm"
+              variant={registration.verifiedAt ? "outline" : "secondary"}
+              className="flex-1"
+              onClick={handleToggleVerified}
+              disabled={isLoading}
+            >
+              {registration.verifiedAt ? "Unverify" : "Verify"}
+            </Button>
 
-          <Button
-            size="sm"
-            variant="destructive"
-            onClick={handleDelete}
-            disabled={isLoading}
-          >
-            Delete
-          </Button>
+            <Button
+              size="sm"
+              variant="destructive"
+              className="flex-1"
+              onClick={handleDelete}
+              disabled={isLoading}
+            >
+              Delete
+            </Button>
+          </div>
         </div>
         {isPaymentOpen && (
           <PaymentDialog
