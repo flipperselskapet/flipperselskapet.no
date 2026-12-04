@@ -124,6 +124,8 @@ export function AdminRegistrationRow({ registration }: Props) {
       <Button
         size="icon"
         variant="ghost"
+        // Negative margin so the tap target doesn't make the line taller
+        className="-my-2"
         onClick={() => setIsEditingIfpa(true)}
         title="Edit IFPA number"
       >
@@ -174,16 +176,18 @@ export function AdminRegistrationRow({ registration }: Props) {
   return (
     <TableRow>
       {/* Name (+ IFPA and events on narrow screens) */}
-      <TableCell className="pr-2 pl-4 lg:pr-4 lg:pl-6">
-        <div className="font-medium">
+      <TableCell className="pr-2 pl-4 align-top lg:pr-4 lg:pl-6 lg:align-middle">
+        {/* On phones the top line sits level with Register payment and the
+            badges with the small buttons below it */}
+        <div className="pt-1.5 leading-5 font-medium lg:pt-0">
           {registration.firstName} {registration.lastName}
         </div>
         <div className="hidden text-xs text-(color:--muted-foreground) lg:block">
           ID: {registration.id} | Registered:{" "}
           {new Date(registration.createdAt).toLocaleDateString()}
         </div>
-        <div className="mt-1 space-y-2 lg:hidden">
-          <div className="flex items-center gap-1 text-xs text-(color:--muted-foreground)">
+        <div className="mt-1.5 flex flex-col gap-1.5 lg:hidden">
+          <div className="flex h-5 items-center gap-1 text-xs text-(color:--muted-foreground)">
             <span>IFPA</span>
             {ifpaEditor}
           </div>
@@ -210,7 +214,7 @@ export function AdminRegistrationRow({ registration }: Props) {
 
       {/* Actions */}
       <TableCell className="w-0 pr-4 pl-2 align-top lg:pr-6 lg:pl-4 lg:align-middle">
-        <div className="flex flex-col items-stretch gap-1.5">
+        <div className="flex flex-col items-stretch gap-2">
           {/* Registering payments is the main job here, so it comes first */}
           <Button
             size={registration.paidAt ? "sm" : "lg"}
