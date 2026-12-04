@@ -6,14 +6,16 @@ import {
   Button,
   Table,
   TableBody,
+  TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "../ui";
+import { type PaymentStatus, paymentStatus } from "./payment-state";
 import { AdminRegistrationRow } from "./registration-row";
 
 type TournamentFilter = "all" | "warmup" | "main" | "side";
-type PaymentFilter = "all" | "paid" | "unpaid";
+type PaymentFilter = "all" | PaymentStatus;
 
 const TOURNAMENT_OPTIONS: { value: TournamentFilter; label: string }[] = [
   { value: "all", label: "All" },
@@ -25,6 +27,7 @@ const TOURNAMENT_OPTIONS: { value: TournamentFilter; label: string }[] = [
 const PAYMENT_OPTIONS: { value: PaymentFilter; label: string }[] = [
   { value: "all", label: "All" },
   { value: "paid", label: "Paid" },
+  { value: "partial", label: "Partly" },
   { value: "unpaid", label: "Not paid" },
 ];
 
@@ -42,9 +45,7 @@ function matchesTournament(r: SelectRegistration, filter: TournamentFilter) {
 }
 
 function matchesPayment(r: SelectRegistration, filter: PaymentFilter) {
-  if (filter === "paid") return !!r.paidAt;
-  if (filter === "unpaid") return !r.paidAt;
-  return true;
+  return filter === "all" || paymentStatus(r) === filter;
 }
 
 function FilterGroup<T extends string>({
@@ -89,9 +90,20 @@ export function RegistrationsTable({
   const [tournament, setTournament] = useState<TournamentFilter>("all");
   const [payment, setPayment] = useState<PaymentFilter>("all");
 
+  // Unverified players are on the waiting list, numbered in sign-up order
+  // (registrations arrive oldest first). Positions ignore the filters.
+  const waitlistPositions = new Map(
+    registrations
+      .filter((r) => !r.verifiedAt)
+      .map((r, index) => [r.id, index + 1]),
+  );
+
   const visible = registrations.filter(
     (r) => matchesTournament(r, tournament) && matchesPayment(r, payment),
   );
+
+  const accepted = visible.filter((r) => r.verifiedAt);
+  const waiting = visible.filter((r) => !r.verifiedAt);
 
   return (
     <>
@@ -132,10 +144,27 @@ export function RegistrationsTable({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {visible.map((registration) => (
+            {accepted.map((registration) => (
               <AdminRegistrationRow
                 key={registration.id}
                 registration={registration}
+              />
+            ))}
+            {waiting.length > 0 && (
+              <TableRow className="hover:bg-transparent">
+                <TableCell
+                  colSpan={6}
+                  className="bg-(color:--muted) py-2 pl-4 text-xs font-medium text-(color:--muted-foreground) lg:pl-6"
+                >
+                  Waiting list · {waiting.length} not verified
+                </TableCell>
+              </TableRow>
+            )}
+            {waiting.map((registration) => (
+              <AdminRegistrationRow
+                key={registration.id}
+                registration={registration}
+                waitlistPosition={waitlistPositions.get(registration.id)}
               />
             ))}
           </TableBody>

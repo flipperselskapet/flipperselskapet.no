@@ -2,125 +2,105 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  amountDue,
   formatNok,
-  type TournamentSelection,
+  isPayable,
+  TOURNAMENT_KEYS,
+  type TournamentKey,
   XMAS_FEES,
-  XMAS_PACKAGE_PRICE,
-  xmasPrice,
 } from "~/data/xmas-pricing";
 import type { SelectRegistration } from "~/db/schema";
 import { Button } from "../ui";
-import { registerPayment } from "./actions";
+import {
+  clearPayment,
+  type PaymentChoice,
+  type PaymentPlan,
+  registerPayment,
+} from "./actions";
+import { paidFor, registeredFor } from "./payment-state";
 
 interface Props {
   registration: SelectRegistration;
   onClose: () => void;
 }
 
-const TOURNAMENTS = [
-  { key: "warmup", label: "Warmup", day: "Friday" },
-  { key: "main", label: "Main", day: "Saturday–Sunday" },
-  { key: "side", label: "Side", day: "Saturday" },
-] as const;
+const TOURNAMENTS: Record<TournamentKey, { label: string; day: string }> = {
+  warmup: { label: "Warmup", day: "Friday" },
+  main: { label: "Main", day: "Saturday–Sunday" },
+  side: { label: "Side", day: "Saturday" },
+};
 
-type Tournament = (typeof TOURNAMENTS)[number];
-type TournamentKey = Tournament["key"];
-
-function TournamentList({
-  title,
-  tournaments,
-  selected,
-  onToggle,
-  disabled,
-  strikeUnselected = false,
-}: {
-  title: string;
-  tournaments: Tournament[];
-  selected: TournamentSelection;
-  onToggle: (key: TournamentKey, checked: boolean) => void;
-  disabled: boolean;
-  // Registered tournaments that get unticked are crossed out (being dropped);
-  // unregistered ones are just greyed out until ticked.
-  strikeUnselected?: boolean;
-}) {
-  if (tournaments.length === 0) {
-    return null;
-  }
-
-  return (
-    <div className="space-y-1.5">
-      <h3 className="text-xs font-medium text-(color:--muted-foreground)">
-        {title}
-      </h3>
-      <ul className="divide-y divide-(color:--border) rounded-md border border-(color:--border)">
-        {tournaments.map((t) => (
-          <li key={t.key}>
-            <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-(color:--muted)">
-              <input
-                type="checkbox"
-                checked={selected[t.key]}
-                onChange={(e) => onToggle(t.key, e.target.checked)}
-                disabled={disabled}
-                className="size-4 accent-(color:--primary)"
-              />
-              <span className="flex-1">
-                <span className="font-medium">{t.label}</span>{" "}
-                <span className="text-xs text-(color:--muted-foreground)">
-                  {t.day}
-                </span>
-              </span>
-              <span
-                className={`text-sm tabular-nums ${
-                  selected[t.key]
-                    ? ""
-                    : `text-(color:--muted-foreground) ${strikeUnselected ? "line-through" : ""}`
-                }`}
-              >
-                {formatNok(XMAS_FEES[t.key])}
-              </span>
-            </label>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-// Popup for registering a payment: the tournaments the player signed up for
-// are pre-ticked and can be unticked if they didn't pay for them; the others
-// can be ticked to sign the player up on the spot. Confirming saves the
-// selection as the player's registration and shows the total (with the
-// package deal applied) first.
+// Popup for registering a payment. Each tournament the player is registered
+// for can be paid now, left unpaid for later (they keep their spot), or
+// marked as not played (they're taken off it and not charged). Tournaments
+// they aren't registered for can be added and paid on the spot. Tournaments
+// that are over can't be paid any more. The total applies the package deal
+// across earlier payments.
 export function PaymentDialog({ registration, onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const registered: TournamentSelection = {
-    warmup: registration.warmupTournament,
-    main: registration.mainTournament,
-    side: registration.sideTournament,
-  };
-  const [selected, setSelected] = useState(registered);
+  const registered = registeredFor(registration);
+  const paid = paidFor(registration);
+
+  const [plan, setPlan] = useState<PaymentPlan>(() => {
+    const initial = {} as PaymentPlan;
+    for (const key of TOURNAMENT_KEYS) {
+      if (registered[key] && !paid[key]) {
+        initial[key] = isPayable(key) ? "pay" : "skip";
+      } else {
+        initial[key] = "leave";
+      }
+    }
+    return initial;
+  });
 
   useEffect(() => {
     dialogRef.current?.showModal();
   }, []);
 
-  const total = xmasPrice(selected);
-  const isPackage = selected.warmup && selected.main && selected.side;
-  const packageDiscount =
-    XMAS_FEES.warmup + XMAS_FEES.main + XMAS_FEES.side - XMAS_PACKAGE_PRICE;
-  const nothingSelected = !selected.warmup && !selected.main && !selected.side;
+  const payNow = {
+    warmup: plan.warmup === "pay" && !paid.warmup,
+    main: plan.main === "pay" && !paid.main,
+    side: plan.side === "pay" && !paid.side,
+  };
+  const total = amountDue(paid, payNow);
+  const feesNow = TOURNAMENT_KEYS.reduce(
+    (sum, key) => sum + (payNow[key] ? XMAS_FEES[key] : 0),
+    0,
+  );
+  const discount = feesNow - total;
+  const nothingToPay = !payNow.warmup && !payNow.main && !payNow.side;
 
-  function toggle(key: TournamentKey, checked: boolean) {
-    setSelected((s) => ({ ...s, [key]: checked }));
+  function choose(key: TournamentKey, choice: PaymentChoice) {
+    setPlan((p) => ({ ...p, [key]: choice }));
+  }
+
+  async function handleUndo(key: TournamentKey) {
+    if (
+      !confirm(
+        `Undo the ${TOURNAMENTS[key].label} payment for ${registration.firstName}?`,
+      )
+    ) {
+      return;
+    }
+    setIsSaving(true);
+    setError(null);
+    const result = await clearPayment(registration.id, key);
+    setIsSaving(false);
+    if (result.success) {
+      // Registered and now unpaid, so default to paying it if still possible
+      choose(key, isPayable(key) ? "pay" : "skip");
+    } else {
+      setError(result.error ?? "Failed to undo payment");
+    }
   }
 
   async function handleConfirm() {
     setIsSaving(true);
     setError(null);
-    const result = await registerPayment(registration.id, selected);
+    const result = await registerPayment(registration.id, plan);
     setIsSaving(false);
     if (result.success) {
       onClose();
@@ -145,32 +125,33 @@ export function PaymentDialog({ registration, onClose }: Props) {
           </p>
         </div>
 
-        <TournamentList
-          title="Registered"
-          tournaments={TOURNAMENTS.filter((t) => registered[t.key])}
-          selected={selected}
-          onToggle={toggle}
-          disabled={isSaving}
-          strikeUnselected
-        />
+        <ul className="divide-y divide-(color:--border) rounded-md border border-(color:--border)">
+          {TOURNAMENT_KEYS.map((key) => (
+            <TournamentRow
+              key={key}
+              tournamentKey={key}
+              registered={registered[key]}
+              paid={paid[key]}
+              payable={isPayable(key)}
+              choice={plan[key]}
+              onChoose={(choice) => choose(key, choice)}
+              onUndo={() => handleUndo(key)}
+              disabled={isSaving}
+            />
+          ))}
+        </ul>
 
-        <TournamentList
-          title="Not registered – add on the spot"
-          tournaments={TOURNAMENTS.filter((t) => !registered[t.key])}
-          selected={selected}
-          onToggle={toggle}
-          disabled={isSaving}
-        />
-
-        {isPackage && (
+        {discount > 0 && (
           <div className="flex justify-between px-3 text-sm text-(color:--success)">
-            <span>Package discount (all three)</span>
-            <span className="tabular-nums">−{formatNok(packageDiscount)}</span>
+            <span>Package discount</span>
+            <span className="tabular-nums">−{formatNok(discount)}</span>
           </div>
         )}
 
         <div className="flex items-baseline justify-between">
-          <span className="text-sm text-(color:--muted-foreground)">Total</span>
+          <span className="text-sm text-(color:--muted-foreground)">
+            To pay now
+          </span>
           <span className="text-2xl font-semibold tabular-nums">
             {formatNok(total)}
           </span>
@@ -182,14 +163,107 @@ export function PaymentDialog({ registration, onClose }: Props) {
           <Button variant="outline" onClick={onClose} disabled={isSaving}>
             Cancel
           </Button>
-          <Button
-            onClick={handleConfirm}
-            disabled={isSaving || nothingSelected}
-          >
+          <Button onClick={handleConfirm} disabled={isSaving || nothingToPay}>
             {isSaving ? "Saving…" : "✓ Payment received"}
           </Button>
         </div>
       </div>
     </dialog>
+  );
+}
+
+function TournamentRow({
+  tournamentKey,
+  registered,
+  paid,
+  payable,
+  choice,
+  onChoose,
+  onUndo,
+  disabled,
+}: {
+  tournamentKey: TournamentKey;
+  registered: boolean;
+  paid: boolean;
+  payable: boolean;
+  choice: PaymentChoice;
+  onChoose: (choice: PaymentChoice) => void;
+  onUndo: () => void;
+  disabled: boolean;
+}) {
+  const { label, day } = TOURNAMENTS[tournamentKey];
+  const fee = formatNok(XMAS_FEES[tournamentKey]);
+  const charged = choice === "pay" && !paid;
+
+  let note: string;
+  let options: { value: PaymentChoice; label: string; disabled?: boolean }[] =
+    [];
+  if (paid) {
+    note = "Paid";
+  } else if (registered) {
+    note = payable ? "Registered" : "Registered · over";
+    options = [
+      { value: "pay", label: "Pay now", disabled: !payable },
+      { value: "leave", label: "Not now" },
+      { value: "skip", label: "Didn't play" },
+    ];
+  } else if (payable) {
+    note = "Not registered";
+    options = [
+      { value: "pay", label: "Add & pay" },
+      { value: "leave", label: "No" },
+    ];
+  } else {
+    note = "Not registered · over";
+  }
+
+  return (
+    <li
+      className={`space-y-2 px-3 py-2.5 ${!paid && !registered && !payable ? "opacity-50" : ""}`}
+    >
+      <div className="flex items-baseline gap-2">
+        <span className="font-medium">{label}</span>
+        <span className="text-xs text-(color:--muted-foreground)">{day}</span>
+        <span
+          className={`ml-auto text-sm tabular-nums ${charged ? "" : "text-(color:--muted-foreground)"} ${choice === "skip" ? "line-through" : ""}`}
+        >
+          {fee}
+        </span>
+      </div>
+      <div className="flex items-center gap-2 text-xs text-(color:--muted-foreground)">
+        {paid ? (
+          <>
+            <span className="font-medium text-(color:--success)">✓ Paid</span>
+            <button
+              type="button"
+              onClick={onUndo}
+              disabled={disabled}
+              className="underline hover:text-(color:--foreground)"
+            >
+              Undo
+            </button>
+          </>
+        ) : (
+          <span>{note}</span>
+        )}
+      </div>
+      {options.length > 0 && (
+        <div className="flex rounded-md border border-(color:--border) p-0.5">
+          {options.map((option) => (
+            <Button
+              key={option.value}
+              size="sm"
+              variant={choice === option.value ? "default" : "ghost"}
+              className="h-7 flex-1"
+              aria-pressed={choice === option.value}
+              disabled={disabled || option.disabled}
+              onClick={() => onChoose(option.value)}
+            >
+              {option.label}
+            </Button>
+          ))}
+        </div>
+      )}
+    </li>
   );
 }

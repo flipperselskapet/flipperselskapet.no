@@ -25,7 +25,12 @@ export const registrations = pgTable("registrations", {
 
   // Admin fields
   verifiedAt: timestamp("verified_at"),
+  // Set once every tournament the player is registered for is paid
   paidAt: timestamp("paid_at"),
+  // Per tournament, so players can pay for one now and the rest later
+  warmupPaidAt: timestamp("warmup_paid_at"),
+  mainPaidAt: timestamp("main_paid_at"),
+  sidePaidAt: timestamp("side_paid_at"),
   deletedAt: timestamp("deleted_at"),
 
   // Metadata

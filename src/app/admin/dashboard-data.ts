@@ -52,8 +52,16 @@ export async function getXmasStats(now = new Date()) {
     (sum, r) => sum + registrationPrice(r),
     0,
   );
-  const collectedRevenue = paid.reduce(
-    (sum, r) => sum + registrationPrice(r),
+  // Counts partial payments too: what's been paid per tournament, with the
+  // package deal applied once all three are paid.
+  const collectedRevenue = rows.reduce(
+    (sum, r) =>
+      sum +
+      registrationPrice({
+        warmupTournament: !!r.warmupPaidAt,
+        mainTournament: !!r.mainPaidAt,
+        sideTournament: !!r.sidePaidAt,
+      }),
     0,
   );
 

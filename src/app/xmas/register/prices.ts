@@ -1,22 +1,24 @@
-// Entry fees in NOK. Shared by the registration form and the admin dashboard.
+import { XMAS_FEES, XMAS_PACKAGE_PRICE, xmasPrice } from "~/data/xmas-pricing";
+
+// Entry fees in NOK, keyed like the registration columns. The amounts live in
+// src/data/xmas-pricing.ts.
 export const TOURNAMENT_PRICES = {
-  warmupTournament: 250,
-  mainTournament: 350,
-  sideTournament: 250,
+  warmupTournament: XMAS_FEES.warmup,
+  mainTournament: XMAS_FEES.main,
+  sideTournament: XMAS_FEES.side,
 } as const;
 
 // Ticking every tournament gives the package deal price.
-export const PACKAGE_PRICE = 750;
+export const PACKAGE_PRICE = XMAS_PACKAGE_PRICE;
 
 export function registrationPrice(
   selection: {
     [K in keyof typeof TOURNAMENT_PRICES]: boolean;
   },
 ) {
-  const keys = Object.keys(TOURNAMENT_PRICES) as (keyof typeof selection)[];
-  if (keys.every((key) => selection[key])) return PACKAGE_PRICE;
-  return keys.reduce(
-    (sum, key) => sum + (selection[key] ? TOURNAMENT_PRICES[key] : 0),
-    0,
-  );
+  return xmasPrice({
+    warmup: selection.warmupTournament,
+    main: selection.mainTournament,
+    side: selection.sideTournament,
+  });
 }
