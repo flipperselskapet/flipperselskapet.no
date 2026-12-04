@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from "../ui";
 import { EmailPlayers } from "./email-players";
+import { paymentStatus } from "./payment-state";
 import { RegistrationsTable } from "./registrations-table";
 
 export const metadata: Metadata = {
@@ -52,10 +53,15 @@ export default async function AdminPage() {
       label: "Verified",
       value: allRegistrations.filter((r) => r.verifiedAt).length,
     },
-    { label: "Paid", value: allRegistrations.filter((r) => r.paidAt).length },
+    {
+      label: "Paid",
+      value: allRegistrations.filter((r) => paymentStatus(r) === "paid").length,
+    },
     {
       label: "Pending",
-      value: allRegistrations.filter((r) => !r.verifiedAt || !r.paidAt).length,
+      value: allRegistrations.filter(
+        (r) => !r.verifiedAt || paymentStatus(r) !== "paid",
+      ).length,
     },
   ];
 

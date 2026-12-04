@@ -2,10 +2,24 @@
 
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import type { TournamentSelection } from "~/data/xmas-pricing";
+import {
+  isPayable,
+  TOURNAMENT_KEYS,
+  type TournamentKey,
+} from "~/data/xmas-pricing";
 import { db } from "~/db";
-import { registrations } from "~/db/schema";
+import {
+  type InsertRegistration,
+  registrations,
+  type SelectRegistration,
+} from "~/db/schema";
 import { checkAdminAuth } from "../login-actions";
+import {
+  PAID_COLUMN,
+  paidFor,
+  paymentStatus,
+  REGISTERED_COLUMN,
+} from "./payment-state";
 
 export async function toggleVerified(id: number) {
   if (!(await checkAdminAuth())) {
@@ -41,13 +55,57 @@ export async function toggleVerified(id: number) {
   }
 }
 
-export async function togglePaid(id: number) {
+// Clears the payment for one tournament, or for all of them when no
+// tournament is given.
+export async function clearPayment(id: number, tournament?: TournamentKey) {
   if (!(await checkAdminAuth())) {
     return { success: false, error: "Unauthorized" };
   }
 
   try {
-    // Get current value
+    const cleared = tournament ? [tournament] : TOURNAMENT_KEYS;
+    const updated = await db
+      .update(registrations)
+      .set({
+        paidAt: null,
+        ...Object.fromEntries(cleared.map((key) => [PAID_COLUMN[key], null])),
+      })
+      .where(eq(registrations.id, id))
+      .returning({ id: registrations.id });
+
+    if (updated.length === 0) {
+      return { success: false, error: "Registration not found" };
+    }
+
+    // Paid status doesn't affect public pages
+    revalidatePath("/admin/xmas");
+    revalidatePath("/admin");
+    return { success: true };
+  } catch (error) {
+    console.error("Error clearing payment:", error);
+    return { success: false, error: "Failed to update payment status" };
+  }
+}
+
+// What to do with each tournament when registering a payment:
+// - pay: pay for it now (signs the player up first if they weren't)
+// - leave: no change (not paying now, or not registered and not adding it)
+export type PaymentChoice = "pay" | "leave";
+export type PaymentPlan = Record<TournamentKey, PaymentChoice>;
+
+// Registers a payment for some of a player's tournaments. The rest keep
+// their spot unpaid. `paidAt` is set once nothing more is owed (see
+// paymentStatus: unpaid tournaments that are over don't count).
+export async function registerPayment(id: number, plan: PaymentPlan) {
+  if (!(await checkAdminAuth())) {
+    return { success: false, error: "Unauthorized" };
+  }
+
+  if (!TOURNAMENT_KEYS.some((key) => plan[key] === "pay")) {
+    return { success: false, error: "Select at least one tournament to pay" };
+  }
+
+  try {
     const [current] = await db
       .select()
       .from(registrations)
@@ -58,54 +116,33 @@ export async function togglePaid(id: number) {
       return { success: false, error: "Registration not found" };
     }
 
-    // Toggle the value - set to current time if null, or null if set
-    await db
-      .update(registrations)
-      .set({ paidAt: current.paidAt ? null : new Date() })
-      .where(eq(registrations.id, id));
+    const now = new Date();
+    const changes: Partial<InsertRegistration> = {};
+    const paid = paidFor(current);
 
-    // Revalidate admin page (paid status doesn't affect public pages)
-    revalidatePath("/admin/xmas");
-    return { success: true };
-  } catch (error) {
-    console.error("Error toggling paid status:", error);
-    return { success: false, error: "Failed to update payment status" };
-  }
-}
-
-// Registers a payment. The admin can drop tournaments the player did not pay
-// for or add ones they signed up for on the spot, so the registration is
-// updated to match what was actually paid.
-export async function registerPayment(
-  id: number,
-  { warmup, main, side }: TournamentSelection,
-) {
-  if (!(await checkAdminAuth())) {
-    return { success: false, error: "Unauthorized" };
-  }
-
-  if (!warmup && !main && !side) {
-    return { success: false, error: "Select at least one tournament" };
-  }
-
-  try {
-    const updated = await db
-      .update(registrations)
-      .set({
-        warmupTournament: warmup,
-        mainTournament: main,
-        sideTournament: side,
-        paidAt: new Date(),
-      })
-      .where(eq(registrations.id, id))
-      .returning({ id: registrations.id });
-
-    if (updated.length === 0) {
-      return { success: false, error: "Registration not found" };
+    for (const key of TOURNAMENT_KEYS) {
+      if (plan[key] === "pay" && !paid[key]) {
+        if (!isPayable(key, now)) {
+          return {
+            success: false,
+            error: `${key} is over and can't be paid for any more`,
+          };
+        }
+        changes[REGISTERED_COLUMN[key]] = true;
+        changes[PAID_COLUMN[key]] = now;
+      }
     }
+
+    const fullyPaid =
+      paymentStatus({ ...current, ...changes } as SelectRegistration, now) ===
+      "paid";
+    changes.paidAt = fullyPaid ? (current.paidAt ?? now) : null;
+
+    await db.update(registrations).set(changes).where(eq(registrations.id, id));
 
     // Tournament changes show up on the public pages
     revalidatePath("/admin/xmas");
+    revalidatePath("/admin");
     revalidatePath("/xmas/players");
     revalidatePath("/xmas");
     return { success: true };

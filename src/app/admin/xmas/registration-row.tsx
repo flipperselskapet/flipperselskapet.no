@@ -4,18 +4,24 @@ import { useState } from "react";
 import type { SelectRegistration } from "~/db/schema";
 import { Badge, Button, Input, TableCell, TableRow } from "../ui";
 import {
+  clearPayment,
   markDeleted,
-  togglePaid,
   toggleVerified,
   updateIfpaNumber,
 } from "./actions";
 import { PaymentDialog } from "./payment-dialog";
+import { paidFor, paymentStatus } from "./payment-state";
 
 interface Props {
   registration: SelectRegistration;
+  // Place on the waiting list, for players who aren't verified
+  waitlistPosition?: number;
 }
 
-export function AdminRegistrationRow({ registration }: Props) {
+export function AdminRegistrationRow({
+  registration,
+  waitlistPosition,
+}: Props) {
   const [isLoading, setIsLoading] = useState(false);
   const [isEditingIfpa, setIsEditingIfpa] = useState(false);
   const [ifpaNumber, setIfpaNumber] = useState(registration.ifpaNumber || "");
@@ -37,20 +43,23 @@ export function AdminRegistrationRow({ registration }: Props) {
     setIsLoading(false);
   }
 
-  async function handleTogglePaid() {
-    if (!registration.paidAt) {
+  const status = paymentStatus(registration);
+  const paid = paidFor(registration);
+
+  async function handlePaymentButton() {
+    if (status !== "paid") {
       setIsPaymentOpen(true);
       return;
     }
     if (
       !confirm(
-        `Mark ${name} as not paid? Tournaments that were removed when the payment was registered will not be added back.`,
+        `Mark ${name} as not paid? This clears the payment for every tournament.`,
       )
     ) {
       return;
     }
     setIsLoading(true);
-    await togglePaid(registration.id);
+    await clearPayment(registration.id);
     setIsLoading(false);
   }
 
@@ -81,10 +90,16 @@ export function AdminRegistrationRow({ registration }: Props) {
     setIsEditingIfpa(false);
   }
 
-  const tournaments = [];
-  if (registration.warmupTournament) tournaments.push("Warmup");
-  if (registration.mainTournament) tournaments.push("Main");
-  if (registration.sideTournament) tournaments.push("Side");
+  const tournaments: { label: string; paid: boolean }[] = [];
+  if (registration.warmupTournament)
+    tournaments.push({ label: "Warmup", paid: paid.warmup });
+  if (registration.mainTournament)
+    tournaments.push({ label: "Main", paid: paid.main });
+  if (registration.sideTournament)
+    tournaments.push({ label: "Side", paid: paid.side });
+
+  // Paid tournaments are shown in green
+  const paidBadge = "border-(color:--success) text-(color:--success)";
 
   const ifpaEditor = isEditingIfpa ? (
     <div className="flex gap-1">
@@ -137,8 +152,13 @@ export function AdminRegistrationRow({ registration }: Props) {
   const tournamentBadges = (
     <div className="flex flex-wrap gap-1">
       {tournaments.map((t) => (
-        <Badge key={t} variant="outline">
-          {t}
+        <Badge
+          key={t.label}
+          variant="outline"
+          className={t.paid ? paidBadge : undefined}
+        >
+          {t.paid && "✓ "}
+          {t.label}
         </Badge>
       ))}
     </div>
@@ -148,8 +168,13 @@ export function AdminRegistrationRow({ registration }: Props) {
   const compactTournamentBadges = (
     <div className="flex flex-nowrap gap-0.5">
       {tournaments.map((t) => (
-        <Badge key={t} variant="outline" className="px-1.5!">
-          {t}
+        <Badge
+          key={t.label}
+          variant="outline"
+          className={`px-1.5! ${t.paid ? paidBadge : ""}`}
+          title={t.paid ? "Paid" : "Not paid"}
+        >
+          {t.label}
         </Badge>
       ))}
     </div>
@@ -158,12 +183,13 @@ export function AdminRegistrationRow({ registration }: Props) {
   const statusBadges = (
     <div className="flex flex-wrap gap-1">
       {registration.verifiedAt && <Badge>✓ Verified</Badge>}
-      {registration.paidAt && (
+      {status === "paid" && (
         <Badge variant="outline" className="text-(color:--success)">
           ✓ Paid
         </Badge>
       )}
-      {!registration.verifiedAt && !registration.paidAt && (
+      {status === "partial" && <Badge variant="outline">Partially paid</Badge>}
+      {!registration.verifiedAt && status === "unpaid" && (
         <Badge variant="secondary">Pending</Badge>
       )}
     </div>
@@ -172,7 +198,7 @@ export function AdminRegistrationRow({ registration }: Props) {
   // Below lg the row collapses to two columns: name with IFPA and events
   // underneath, and the actions stacked on the right, so the table fits on a
   // phone without sideways scrolling. Status is left out there; the button
-  // labels (Unverify / Unpaid) already show it.
+  // labels (Unverify / Unpaid) and green paid badges already show it.
   return (
     <TableRow>
       {/* Name (+ IFPA and events on narrow screens) */}
@@ -180,6 +206,11 @@ export function AdminRegistrationRow({ registration }: Props) {
         {/* On phones the top line sits level with Register payment and the
             badges with the small buttons below it */}
         <div className="pt-1.5 leading-5 font-medium lg:pt-0">
+          {waitlistPosition !== undefined && (
+            <span className="mr-1.5 font-normal text-(color:--muted-foreground) tabular-nums">
+              #{waitlistPosition}
+            </span>
+          )}
           {registration.firstName} {registration.lastName}
         </div>
         <div className="hidden text-xs text-(color:--muted-foreground) lg:block">
@@ -217,12 +248,12 @@ export function AdminRegistrationRow({ registration }: Props) {
         <div className="flex flex-col items-stretch gap-2">
           {/* Registering payments is the main job here, so it comes first */}
           <Button
-            size={registration.paidAt ? "sm" : "lg"}
-            variant={registration.paidAt ? "outline" : "default"}
-            onClick={handleTogglePaid}
+            size={status === "paid" ? "sm" : "lg"}
+            variant={status === "paid" ? "outline" : "default"}
+            onClick={handlePaymentButton}
             disabled={isLoading}
           >
-            {registration.paidAt ? "Unpaid" : "Register payment"}
+            {status === "paid" ? "Unpaid" : "Register payment"}
           </Button>
 
           <div className="flex gap-1">
