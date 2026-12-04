@@ -73,8 +73,9 @@ export async function togglePaid(id: number) {
   }
 }
 
-// Registers a payment. The admin can drop tournaments the player didn't pay
-// for, so the registration is updated to match what was actually paid.
+// Registers a payment. The admin can drop tournaments the player did not pay
+// for or add ones they signed up for on the spot, so the registration is
+// updated to match what was actually paid.
 export async function registerPayment(
   id: number,
   { warmup, main, side }: TournamentSelection,

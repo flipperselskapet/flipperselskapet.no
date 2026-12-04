@@ -86,6 +86,7 @@ const buttonVariants = {
 const buttonSizes = {
   default: "h-9 px-4",
   sm: "h-8 px-3 text-xs",
+  lg: "h-10 px-4 lg:px-6",
   icon: "h-8 w-8 text-xs",
 };
 
