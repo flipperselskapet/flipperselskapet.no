@@ -82,8 +82,8 @@ export function AdminRegistrationRow({ registration }: Props) {
   }
 
   const tournaments = [];
-  if (registration.mainTournament) tournaments.push("Main");
   if (registration.warmupTournament) tournaments.push("Warmup");
+  if (registration.mainTournament) tournaments.push("Main");
   if (registration.sideTournament) tournaments.push("Side");
 
   const ifpaEditor = isEditingIfpa ? (
@@ -142,6 +142,17 @@ export function AdminRegistrationRow({ registration }: Props) {
     </div>
   );
 
+  // Tighter version for phones, kept on one line
+  const compactTournamentBadges = (
+    <div className="flex flex-nowrap gap-0.5">
+      {tournaments.map((t) => (
+        <Badge key={t} variant="outline" className="px-1.5!">
+          {t}
+        </Badge>
+      ))}
+    </div>
+  );
+
   const statusBadges = (
     <div className="flex flex-wrap gap-1">
       {registration.verifiedAt && <Badge>✓ Verified</Badge>}
@@ -163,7 +174,7 @@ export function AdminRegistrationRow({ registration }: Props) {
   return (
     <TableRow>
       {/* Name (+ IFPA and events on narrow screens) */}
-      <TableCell className="pl-4 lg:pl-6">
+      <TableCell className="pr-2 pl-4 lg:pr-4 lg:pl-6">
         <div className="font-medium">
           {registration.firstName} {registration.lastName}
         </div>
@@ -176,7 +187,7 @@ export function AdminRegistrationRow({ registration }: Props) {
             <span>IFPA</span>
             {ifpaEditor}
           </div>
-          {tournamentBadges}
+          {compactTournamentBadges}
         </div>
       </TableCell>
 
@@ -198,7 +209,7 @@ export function AdminRegistrationRow({ registration }: Props) {
       <TableCell className="hidden lg:table-cell">{statusBadges}</TableCell>
 
       {/* Actions */}
-      <TableCell className="w-0 pr-4 align-top lg:pr-6 lg:align-middle">
+      <TableCell className="w-0 pr-4 pl-2 align-top lg:pr-6 lg:pl-4 lg:align-middle">
         <div className="flex flex-col items-stretch gap-1.5">
           {/* Registering payments is the main job here, so it comes first */}
           <Button
