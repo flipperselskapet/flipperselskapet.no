@@ -23,9 +23,74 @@ const TOURNAMENTS = [
   { key: "side", label: "Side", day: "Saturday" },
 ] as const;
 
-// Popup for registering a payment: lists the tournaments the player signed up
-// for with their fees, lets the admin untick any they didn't pay for, and
-// shows the total (with the package deal applied) before confirming.
+type Tournament = (typeof TOURNAMENTS)[number];
+type TournamentKey = Tournament["key"];
+
+function TournamentList({
+  title,
+  tournaments,
+  selected,
+  onToggle,
+  disabled,
+  strikeUnselected = false,
+}: {
+  title: string;
+  tournaments: Tournament[];
+  selected: TournamentSelection;
+  onToggle: (key: TournamentKey, checked: boolean) => void;
+  disabled: boolean;
+  // Registered tournaments that get unticked are crossed out (being dropped);
+  // unregistered ones are just greyed out until ticked.
+  strikeUnselected?: boolean;
+}) {
+  if (tournaments.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="space-y-1.5">
+      <h3 className="text-xs font-medium text-(color:--muted-foreground)">
+        {title}
+      </h3>
+      <ul className="divide-y divide-(color:--border) rounded-md border border-(color:--border)">
+        {tournaments.map((t) => (
+          <li key={t.key}>
+            <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-(color:--muted)">
+              <input
+                type="checkbox"
+                checked={selected[t.key]}
+                onChange={(e) => onToggle(t.key, e.target.checked)}
+                disabled={disabled}
+                className="size-4 accent-(color:--primary)"
+              />
+              <span className="flex-1">
+                <span className="font-medium">{t.label}</span>{" "}
+                <span className="text-xs text-(color:--muted-foreground)">
+                  {t.day}
+                </span>
+              </span>
+              <span
+                className={`text-sm tabular-nums ${
+                  selected[t.key]
+                    ? ""
+                    : `text-(color:--muted-foreground) ${strikeUnselected ? "line-through" : ""}`
+                }`}
+              >
+                {formatNok(XMAS_FEES[t.key])}
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// Popup for registering a payment: the tournaments the player signed up for
+// are pre-ticked and can be unticked if they didn't pay for them; the others
+// can be ticked to sign the player up on the spot. Confirming saves the
+// selection as the player's registration and shows the total (with the
+// package deal applied) first.
 export function PaymentDialog({ registration, onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -47,6 +112,10 @@ export function PaymentDialog({ registration, onClose }: Props) {
   const packageDiscount =
     XMAS_FEES.warmup + XMAS_FEES.main + XMAS_FEES.side - XMAS_PACKAGE_PRICE;
   const nothingSelected = !selected.warmup && !selected.main && !selected.side;
+
+  function toggle(key: TournamentKey, checked: boolean) {
+    setSelected((s) => ({ ...s, [key]: checked }));
+  }
 
   async function handleConfirm() {
     setIsSaving(true);
@@ -76,34 +145,22 @@ export function PaymentDialog({ registration, onClose }: Props) {
           </p>
         </div>
 
-        <ul className="divide-y divide-(color:--border) rounded-md border border-(color:--border)">
-          {TOURNAMENTS.filter((t) => registered[t.key]).map((t) => (
-            <li key={t.key}>
-              <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-(color:--muted)">
-                <input
-                  type="checkbox"
-                  checked={selected[t.key]}
-                  onChange={(e) =>
-                    setSelected((s) => ({ ...s, [t.key]: e.target.checked }))
-                  }
-                  disabled={isSaving}
-                  className="size-4 accent-(color:--primary)"
-                />
-                <span className="flex-1">
-                  <span className="font-medium">{t.label}</span>{" "}
-                  <span className="text-xs text-(color:--muted-foreground)">
-                    {t.day}
-                  </span>
-                </span>
-                <span
-                  className={`text-sm tabular-nums ${selected[t.key] ? "" : "text-(color:--muted-foreground) line-through"}`}
-                >
-                  {formatNok(XMAS_FEES[t.key])}
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
+        <TournamentList
+          title="Registered"
+          tournaments={TOURNAMENTS.filter((t) => registered[t.key])}
+          selected={selected}
+          onToggle={toggle}
+          disabled={isSaving}
+          strikeUnselected
+        />
+
+        <TournamentList
+          title="Not registered – add on the spot"
+          tournaments={TOURNAMENTS.filter((t) => !registered[t.key])}
+          selected={selected}
+          onToggle={toggle}
+          disabled={isSaving}
+        />
 
         {isPackage && (
           <div className="flex justify-between px-3 text-sm text-(color:--success)">
