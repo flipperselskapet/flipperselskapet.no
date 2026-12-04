@@ -199,23 +199,24 @@ export function AdminRegistrationRow({ registration }: Props) {
 
       {/* Actions */}
       <TableCell className="pr-4 align-top lg:pr-6 lg:align-middle">
-        <div className="flex flex-col items-stretch gap-1 lg:flex-row lg:flex-wrap">
+        <div className="flex flex-col items-stretch gap-1 lg:flex-row lg:flex-wrap lg:items-center">
+          {/* Registering payments is the main job here, so it comes first */}
           <Button
-            size="sm"
-            variant={registration.verifiedAt ? "outline" : "default"}
-            onClick={handleToggleVerified}
-            disabled={isLoading}
-          >
-            {registration.verifiedAt ? "Unverify" : "Verify"}
-          </Button>
-
-          <Button
-            size="sm"
-            variant={registration.paidAt ? "outline" : "secondary"}
+            size={registration.paidAt ? "sm" : "default"}
+            variant={registration.paidAt ? "outline" : "default"}
             onClick={handleTogglePaid}
             disabled={isLoading}
           >
             {registration.paidAt ? "Unpaid" : "Register payment"}
+          </Button>
+
+          <Button
+            size="sm"
+            variant={registration.verifiedAt ? "outline" : "secondary"}
+            onClick={handleToggleVerified}
+            disabled={isLoading}
+          >
+            {registration.verifiedAt ? "Unverify" : "Verify"}
           </Button>
 
           <Button
