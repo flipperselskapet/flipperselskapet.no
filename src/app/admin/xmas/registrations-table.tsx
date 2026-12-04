@@ -121,12 +121,14 @@ export function RegistrationsTable({
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="pl-6">Name</TableHead>
-              <TableHead>Contact</TableHead>
-              <TableHead>IFPA</TableHead>
-              <TableHead>Tournaments</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="pr-6">Actions</TableHead>
+              <TableHead className="pl-4 lg:pl-6">Name</TableHead>
+              <TableHead className="hidden lg:table-cell">Contact</TableHead>
+              <TableHead className="hidden lg:table-cell">IFPA</TableHead>
+              <TableHead className="hidden lg:table-cell">
+                Tournaments
+              </TableHead>
+              <TableHead className="hidden lg:table-cell">Status</TableHead>
+              <TableHead className="pr-4 lg:pr-6">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

@@ -73,21 +73,102 @@ export function AdminRegistrationRow({ registration }: Props) {
   if (registration.warmupTournament) tournaments.push("Warmup");
   if (registration.sideTournament) tournaments.push("Side");
 
+  const ifpaEditor = isEditingIfpa ? (
+    <div className="flex gap-1">
+      <Input
+        type="text"
+        value={ifpaNumber}
+        onChange={(e) => setIfpaNumber(e.target.value)}
+        className="h-8 w-24"
+        placeholder="IFPA #"
+        disabled={isLoading}
+      />
+      <Button
+        size="icon"
+        onClick={handleSaveIfpa}
+        disabled={isLoading}
+        title="Save"
+      >
+        ✓
+      </Button>
+      <Button
+        size="icon"
+        variant="outline"
+        onClick={handleCancelIfpa}
+        disabled={isLoading}
+        title="Cancel"
+      >
+        ✕
+      </Button>
+    </div>
+  ) : (
+    <div className="flex items-center gap-2">
+      <span className="tabular-nums">
+        {registration.ifpaNumber || (
+          <span className="text-(color:--muted-foreground)">N/A</span>
+        )}
+      </span>
+      <Button
+        size="icon"
+        variant="ghost"
+        onClick={() => setIsEditingIfpa(true)}
+        title="Edit IFPA number"
+      >
+        ✎
+      </Button>
+    </div>
+  );
+
+  const tournamentBadges = (
+    <div className="flex flex-wrap gap-1">
+      {tournaments.map((t) => (
+        <Badge key={t} variant="outline">
+          {t}
+        </Badge>
+      ))}
+    </div>
+  );
+
+  const statusBadges = (
+    <div className="flex flex-wrap gap-1">
+      {registration.verifiedAt && <Badge>✓ Verified</Badge>}
+      {registration.paidAt && (
+        <Badge variant="outline" className="text-(color:--success)">
+          ✓ Paid
+        </Badge>
+      )}
+      {!registration.verifiedAt && !registration.paidAt && (
+        <Badge variant="secondary">Pending</Badge>
+      )}
+    </div>
+  );
+
+  // Below lg the row collapses to two columns: name with IFPA and events
+  // underneath, and the actions stacked on the right, so the table fits on a
+  // phone without sideways scrolling. Status is left out there; the button
+  // labels (Unverify / Unpaid) already show it.
   return (
     <TableRow>
-      {/* Name */}
-      <TableCell className="pl-6">
+      {/* Name (+ IFPA and events on narrow screens) */}
+      <TableCell className="pl-4 lg:pl-6">
         <div className="font-medium">
           {registration.firstName} {registration.lastName}
         </div>
-        <div className="text-xs text-(color:--muted-foreground)">
+        <div className="hidden text-xs text-(color:--muted-foreground) lg:block">
           ID: {registration.id} | Registered:{" "}
           {new Date(registration.createdAt).toLocaleDateString()}
+        </div>
+        <div className="mt-1 space-y-2 lg:hidden">
+          <div className="flex items-center gap-1 text-xs text-(color:--muted-foreground)">
+            <span>IFPA</span>
+            {ifpaEditor}
+          </div>
+          {tournamentBadges}
         </div>
       </TableCell>
 
       {/* Contact */}
-      <TableCell>
+      <TableCell className="hidden lg:table-cell">
         <div>{registration.email}</div>
         <div className="text-xs text-(color:--muted-foreground)">
           {registration.phone}
@@ -95,83 +176,17 @@ export function AdminRegistrationRow({ registration }: Props) {
       </TableCell>
 
       {/* IFPA */}
-      <TableCell>
-        {isEditingIfpa ? (
-          <div className="flex gap-1">
-            <Input
-              type="text"
-              value={ifpaNumber}
-              onChange={(e) => setIfpaNumber(e.target.value)}
-              className="h-8 w-24"
-              placeholder="IFPA #"
-              disabled={isLoading}
-            />
-            <Button
-              size="icon"
-              onClick={handleSaveIfpa}
-              disabled={isLoading}
-              title="Save"
-            >
-              ✓
-            </Button>
-            <Button
-              size="icon"
-              variant="outline"
-              onClick={handleCancelIfpa}
-              disabled={isLoading}
-              title="Cancel"
-            >
-              ✕
-            </Button>
-          </div>
-        ) : (
-          <div className="flex items-center gap-2">
-            <span className="tabular-nums">
-              {registration.ifpaNumber || (
-                <span className="text-(color:--muted-foreground)">N/A</span>
-              )}
-            </span>
-            <Button
-              size="icon"
-              variant="ghost"
-              onClick={() => setIsEditingIfpa(true)}
-              title="Edit IFPA number"
-            >
-              ✎
-            </Button>
-          </div>
-        )}
-      </TableCell>
+      <TableCell className="hidden lg:table-cell">{ifpaEditor}</TableCell>
 
       {/* Tournaments */}
-      <TableCell>
-        <div className="flex flex-wrap gap-1">
-          {tournaments.map((t) => (
-            <Badge key={t} variant="outline">
-              {t}
-            </Badge>
-          ))}
-        </div>
-      </TableCell>
+      <TableCell className="hidden lg:table-cell">{tournamentBadges}</TableCell>
 
       {/* Status */}
-      <TableCell>
-        <div className="flex flex-wrap gap-1">
-          {registration.verifiedAt && <Badge>✓ Verified</Badge>}
-          {registration.paidAt && (
-            <Badge variant="outline" className="text-(color:--success)">
-              ✓ Paid
-            </Badge>
-          )}
-          {!registration.verifiedAt && !registration.paidAt && (
-            <Badge variant="secondary">Pending</Badge>
-          )}
-        </div>
-      </TableCell>
+      <TableCell className="hidden lg:table-cell">{statusBadges}</TableCell>
 
       {/* Actions */}
-      <TableCell className="pr-6">
-        <div className="flex flex-wrap gap-1">
+      <TableCell className="pr-4 align-top lg:pr-6 lg:align-middle">
+        <div className="flex flex-col items-stretch gap-1 lg:flex-row lg:flex-wrap">
           <Button
             size="sm"
             variant={registration.verifiedAt ? "outline" : "default"}
