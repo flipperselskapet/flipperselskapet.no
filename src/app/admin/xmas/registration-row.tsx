@@ -21,7 +21,17 @@ export function AdminRegistrationRow({ registration }: Props) {
   const [ifpaNumber, setIfpaNumber] = useState(registration.ifpaNumber || "");
   const [isPaymentOpen, setIsPaymentOpen] = useState(false);
 
+  const name = `${registration.firstName} ${registration.lastName}`;
+
   async function handleToggleVerified() {
+    if (
+      registration.verifiedAt &&
+      !confirm(
+        `Unverify ${name}? They will be removed from the public player list.`,
+      )
+    ) {
+      return;
+    }
     setIsLoading(true);
     await toggleVerified(registration.id);
     setIsLoading(false);
@@ -32,17 +42,20 @@ export function AdminRegistrationRow({ registration }: Props) {
       setIsPaymentOpen(true);
       return;
     }
+    if (
+      !confirm(
+        `Mark ${name} as not paid? Tournaments that were removed when the payment was registered will not be added back.`,
+      )
+    ) {
+      return;
+    }
     setIsLoading(true);
     await togglePaid(registration.id);
     setIsLoading(false);
   }
 
   async function handleDelete() {
-    if (
-      !confirm(
-        `Are you sure you want to delete ${registration.firstName} ${registration.lastName}?`,
-      )
-    ) {
+    if (!confirm(`Are you sure you want to delete ${name}?`)) {
       return;
     }
 
