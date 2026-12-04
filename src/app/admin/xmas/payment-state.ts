@@ -1,4 +1,9 @@
-import type { TournamentKey, TournamentSelection } from "~/data/xmas-pricing";
+import {
+  isPayable,
+  TOURNAMENT_KEYS,
+  type TournamentKey,
+  type TournamentSelection,
+} from "~/data/xmas-pricing";
 import type { SelectRegistration } from "~/db/schema";
 
 export const REGISTERED_COLUMN = {
@@ -31,9 +36,19 @@ export function paidFor(r: SelectRegistration): TournamentSelection {
 
 export type PaymentStatus = "paid" | "partial" | "unpaid";
 
-// "paid" once every tournament the player is registered for is paid.
-export function paymentStatus(r: SelectRegistration): PaymentStatus {
-  if (r.paidAt) return "paid";
+// "paid" once nothing more is owed: every tournament the player is
+// registered for is either paid or over (a tournament that's over and unpaid
+// wasn't played, so there's nothing to collect). "unpaid" until something
+// has been paid.
+export function paymentStatus(
+  r: SelectRegistration,
+  now = new Date(),
+): PaymentStatus {
+  const registered = registeredFor(r);
   const paid = paidFor(r);
-  return paid.warmup || paid.main || paid.side ? "partial" : "unpaid";
+  if (!TOURNAMENT_KEYS.some((key) => paid[key])) return "unpaid";
+  const owes = TOURNAMENT_KEYS.some(
+    (key) => registered[key] && !paid[key] && isPayable(key, now),
+  );
+  return owes ? "partial" : "paid";
 }

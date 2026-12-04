@@ -31,11 +31,10 @@ const TOURNAMENTS: Record<TournamentKey, { label: string; day: string }> = {
 };
 
 // Popup for registering a payment. Each tournament the player is registered
-// for can be paid now, left unpaid for later (they keep their spot), or
-// marked as not played (they're taken off it and not charged). Tournaments
+// for can be paid now or left unpaid (they keep their spot). Tournaments
 // they aren't registered for can be added and paid on the spot. Tournaments
-// that are over can't be paid any more. The total applies the package deal
-// across earlier payments.
+// that are over can't be paid any more, and unpaid ones that are over aren't
+// owed. The total applies the package deal across earlier payments.
 export function PaymentDialog({ registration, onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -48,7 +47,7 @@ export function PaymentDialog({ registration, onClose }: Props) {
     const initial = {} as PaymentPlan;
     for (const key of TOURNAMENT_KEYS) {
       if (registered[key] && !paid[key]) {
-        initial[key] = isPayable(key) ? "pay" : "skip";
+        initial[key] = isPayable(key) ? "pay" : "leave";
       } else {
         initial[key] = "leave";
       }
@@ -91,7 +90,7 @@ export function PaymentDialog({ registration, onClose }: Props) {
     setIsSaving(false);
     if (result.success) {
       // Registered and now unpaid, so default to paying it if still possible
-      choose(key, isPayable(key) ? "pay" : "skip");
+      choose(key, isPayable(key) ? "pay" : "leave");
     } else {
       setError(result.error ?? "Failed to undo payment");
     }
@@ -205,7 +204,6 @@ function TournamentRow({
     options = [
       { value: "pay", label: "Pay now", disabled: !payable },
       { value: "leave", label: "Not now" },
-      { value: "skip", label: "Didn't play" },
     ];
   } else if (payable) {
     note = "Not registered";
@@ -225,7 +223,7 @@ function TournamentRow({
         <span className="font-medium">{label}</span>
         <span className="text-xs text-(color:--muted-foreground)">{day}</span>
         <span
-          className={`ml-auto text-sm tabular-nums ${charged ? "" : "text-(color:--muted-foreground)"} ${choice === "skip" ? "line-through" : ""}`}
+          className={`ml-auto text-sm tabular-nums ${charged ? "" : "text-(color:--muted-foreground)"}`}
         >
           {fee}
         </span>

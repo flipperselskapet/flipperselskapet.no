@@ -53,7 +53,7 @@ export function AdminRegistrationRow({
     }
     if (
       !confirm(
-        `Mark ${name} as not paid? This clears the payment for every tournament. Tournaments marked as not played are not added back.`,
+        `Mark ${name} as not paid? This clears the payment for every tournament.`,
       )
     ) {
       return;

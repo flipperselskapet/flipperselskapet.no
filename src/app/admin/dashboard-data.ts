@@ -4,6 +4,7 @@ import { machines, registrations } from "~/db/schema";
 import { env } from "~/env";
 import { REGISTRATION_OPENS_AT } from "../xmas/register/opening";
 import { registrationPrice } from "../xmas/register/prices";
+import { paymentStatus } from "./xmas/payment-state";
 
 const TIME_ZONE = "Europe/Oslo";
 
@@ -47,7 +48,7 @@ export async function getXmasStats(now = new Date()) {
     .orderBy(registrations.createdAt);
 
   const verified = rows.filter((r) => r.verifiedAt);
-  const paid = rows.filter((r) => r.paidAt);
+  const paid = rows.filter((r) => paymentStatus(r, now) === "paid");
   const expectedRevenue = rows.reduce(
     (sum, r) => sum + registrationPrice(r),
     0,

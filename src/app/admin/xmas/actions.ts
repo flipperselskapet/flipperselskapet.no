@@ -8,13 +8,17 @@ import {
   type TournamentKey,
 } from "~/data/xmas-pricing";
 import { db } from "~/db";
-import { type InsertRegistration, registrations } from "~/db/schema";
+import {
+  type InsertRegistration,
+  registrations,
+  type SelectRegistration,
+} from "~/db/schema";
 import { checkAdminAuth } from "../login-actions";
 import {
   PAID_COLUMN,
   paidFor,
+  paymentStatus,
   REGISTERED_COLUMN,
-  registeredFor,
 } from "./payment-state";
 
 export async function toggleVerified(id: number) {
@@ -85,14 +89,13 @@ export async function clearPayment(id: number, tournament?: TournamentKey) {
 
 // What to do with each tournament when registering a payment:
 // - pay: pay for it now (signs the player up first if they weren't)
-// - skip: they didn't play, so take them off it without charging
 // - leave: no change (not paying now, or not registered and not adding it)
-export type PaymentChoice = "pay" | "skip" | "leave";
+export type PaymentChoice = "pay" | "leave";
 export type PaymentPlan = Record<TournamentKey, PaymentChoice>;
 
 // Registers a payment for some of a player's tournaments. The rest keep
-// their spot unpaid unless marked as skipped. `paidAt` is set once every
-// tournament the player is still registered for is paid.
+// their spot unpaid. `paidAt` is set once nothing more is owed (see
+// paymentStatus: unpaid tournaments that are over don't count).
 export async function registerPayment(id: number, plan: PaymentPlan) {
   if (!(await checkAdminAuth())) {
     return { success: false, error: "Unauthorized" };
@@ -115,7 +118,6 @@ export async function registerPayment(id: number, plan: PaymentPlan) {
 
     const now = new Date();
     const changes: Partial<InsertRegistration> = {};
-    const registered = registeredFor(current);
     const paid = paidFor(current);
 
     for (const key of TOURNAMENT_KEYS) {
@@ -126,19 +128,14 @@ export async function registerPayment(id: number, plan: PaymentPlan) {
             error: `${key} is over and can't be paid for any more`,
           };
         }
-        registered[key] = true;
-        paid[key] = true;
         changes[REGISTERED_COLUMN[key]] = true;
         changes[PAID_COLUMN[key]] = now;
-      } else if (plan[key] === "skip" && registered[key] && !paid[key]) {
-        registered[key] = false;
-        changes[REGISTERED_COLUMN[key]] = false;
       }
     }
 
-    const fullyPaid = TOURNAMENT_KEYS.every(
-      (key) => !registered[key] || paid[key],
-    );
+    const fullyPaid =
+      paymentStatus({ ...current, ...changes } as SelectRegistration, now) ===
+      "paid";
     changes.paidAt = fullyPaid ? (current.paidAt ?? now) : null;
 
     await db.update(registrations).set(changes).where(eq(registrations.id, id));
