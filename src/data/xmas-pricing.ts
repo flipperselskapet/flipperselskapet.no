@@ -30,6 +30,8 @@ const osloDay = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 
+// Whether an unpaid tournament is still owed. Once it's over, unpaid
+// registrations aren't owed, but a late payment can still be registered.
 export function isPayable(key: TournamentKey, now = new Date()) {
   return osloDay.format(now) <= XMAS_LAST_PAYMENT_DAY[key];
 }

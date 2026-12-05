@@ -2,11 +2,7 @@
 
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import {
-  isPayable,
-  TOURNAMENT_KEYS,
-  type TournamentKey,
-} from "~/data/xmas-pricing";
+import { TOURNAMENT_KEYS, type TournamentKey } from "~/data/xmas-pricing";
 import { db } from "~/db";
 import {
   type InsertRegistration,
@@ -122,12 +118,6 @@ export async function registerPayment(id: number, plan: PaymentPlan) {
 
     for (const key of TOURNAMENT_KEYS) {
       if (plan[key] === "pay" && !paid[key]) {
-        if (!isPayable(key, now)) {
-          return {
-            success: false,
-            error: `${key} is over and can't be paid for any more`,
-          };
-        }
         changes[REGISTERED_COLUMN[key]] = true;
         changes[PAID_COLUMN[key]] = now;
       }

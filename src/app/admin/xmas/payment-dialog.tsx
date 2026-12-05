@@ -32,9 +32,10 @@ const TOURNAMENTS: Record<TournamentKey, { label: string; day: string }> = {
 
 // Popup for registering a payment. Each tournament the player is registered
 // for can be paid now or left unpaid (they keep their spot). Tournaments
-// they aren't registered for can be added and paid on the spot. Tournaments
-// that are over can't be paid any more, and unpaid ones that are over aren't
-// owed. The total applies the package deal across earlier payments.
+// they aren't registered for can be added and paid on the spot. Unpaid
+// tournaments that are over aren't owed, but a late payment can still be
+// registered; they're just not selected by default. The total applies the
+// package deal across earlier payments.
 export function PaymentDialog({ registration, onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -195,30 +196,25 @@ function TournamentRow({
   const charged = choice === "pay" && !paid;
 
   let note: string;
-  let options: { value: PaymentChoice; label: string; disabled?: boolean }[] =
-    [];
+  let options: { value: PaymentChoice; label: string }[] = [];
   if (paid) {
     note = "Paid";
   } else if (registered) {
     note = payable ? "Registered" : "Registered · over";
     options = [
-      { value: "pay", label: "Pay now", disabled: !payable },
+      { value: "pay", label: payable ? "Pay now" : "Pay late" },
       { value: "leave", label: "Not now" },
     ];
-  } else if (payable) {
-    note = "Not registered";
+  } else {
+    note = payable ? "Not registered" : "Not registered · over";
     options = [
       { value: "pay", label: "Add & pay" },
       { value: "leave", label: "No" },
     ];
-  } else {
-    note = "Not registered · over";
   }
 
   return (
-    <li
-      className={`space-y-2 px-3 py-2.5 ${!paid && !registered && !payable ? "opacity-50" : ""}`}
-    >
+    <li className="space-y-2 px-3 py-2.5">
       <div className="flex items-baseline gap-2">
         <span className="font-medium">{label}</span>
         <span className="text-xs text-(color:--muted-foreground)">{day}</span>
@@ -254,7 +250,7 @@ function TournamentRow({
               variant={choice === option.value ? "default" : "ghost"}
               className="h-7 flex-1"
               aria-pressed={choice === option.value}
-              disabled={disabled || option.disabled}
+              disabled={disabled}
               onClick={() => onChoose(option.value)}
             >
               {option.label}
